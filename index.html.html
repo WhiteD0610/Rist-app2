@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>✦ トレカ図鑑</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    background: linear-gradient(160deg, #fdf4ff 0%, #f0e7ff 40%, #e8f0fe 100%);
+    min-height: 100vh;
+    color: #1a1a2e;
+  }
+  button { cursor: pointer; font-family: inherit; }
+  input, select { font-family: inherit; }
+
+  @keyframes sparkle {
+    0%, 100% { opacity: 0.2; transform: scale(0.8); }
+    50% { opacity: 1; transform: scale(1.2); }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes modalIn {
+    from { opacity: 0; transform: scale(0.94) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #c084f0; border-radius: 4px; }
+
+  /* Header */
+  .header {
+    background: linear-gradient(135deg, #7c3aed 0%, #a855f7 50%, #c084f0 100%);
+    padding: 28px 20px 22px;
+    position: relative;
+    overflow: hidden;
+  }
+  .header-sparkle {
+    position: absolute;
+    pointer-events: none;
+    animation: sparkle 2s infinite;
+    color: rgba(255,255,255,0.6);
+  }
+  .header h1 { font-size: 24px; font-weight: 900; color: white; letter-spacing: -0.5px; position: relative; z-index: 1; }
+  .header p { font-size: 12px; color: rgba(255,255,255,0.75); margin: 4px 0 18px; position: relative; z-index: 1; }
+
+  .stats-row { display: flex; gap: 10px; position: relative; z-index: 1; align-items: stretch; }
+  .stat-card {
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(8px);
+    border-radius: 12px;
+    padding: 8px 14px;
+    flex: 1;
+  }
+  .stat-card .val { font-size: 20px; font-weight: 900; color: white; }
+  .stat-card .lbl { font-size: 10px; color: rgba(255,255,255,0.75); }
+
+  .btn-add-header {
+    background: white;
+    border: none;
+    border-radius: 12px;
+    padding: 10px 18px;
+    font-weight: 800;
+    font-size: 14px;
+    color: #7c3aed;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  .btn-add-header:hover { transform: scale(1.03); box-shadow: 0 6px 18px rgba(0,0,0,0.2); }
+  .btn-add-header:active { transform: scale(0.97); }
+
+  /* Filters */
+  .filters { padding: 14px 16px 0; display: flex; flex-direction: column; gap: 10px; }
+  .search-input {
+    width: 100%; padding: 10px 14px; border-radius: 12px;
+    border: 1.5px solid #e0d4f7; font-size: 13px; outline: none;
+    background: white; color: #1a1a2e; transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .search-input:focus { border-color: #a855f7; box-shadow: 0 0 0 3px rgba(168,85,247,0.15); }
+
+  .filter-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; align-items: center; }
+  .filter-row::-webkit-scrollbar { display: none; }
+  .filter-btn {
+    padding: 6px 13px; border-radius: 20px; border: 1px solid #e0d4f7;
+    background: white; color: #7c3aed; font-weight: 700; font-size: 11px;
+    white-space: nowrap; letter-spacing: 0.5px; transition: all 0.15s;
+  }
+  .filter-btn.active {
+    background: #7c3aed; color: white; border-color: #7c3aed;
+    box-shadow: 0 2px 8px rgba(124,58,237,0.35);
+  }
+  .sort-select {
+    margin-left: auto; padding: 6px 10px; border-radius: 20px;
+    border: 1px solid #e0d4f7; font-size: 11px; font-weight: 700;
+    color: #7c3aed; background: white; outline: none; cursor: pointer;
+    white-space: nowrap; flex-shrink: 0;
+  }
+
+  /* Grid */
+  .grid-wrap { padding: 16px; }
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+    gap: 24px 14px;
+  }
+
+  /* Card Item */
+  .card-item { display: flex; flex-direction: column; align-items: center; gap: 8px; animation: fadeIn 0.3s ease; }
+  .card-visual {
+    width: 140px; height: 200px; border-radius: 14px;
+    overflow: hidden; cursor: pointer; position: relative;
+    transition: transform 0.15s, box-shadow 0.15s;
+    border: 2px solid;
+  }
+  .card-visual:hover { transform: scale(1.04); }
+  .card-visual img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card-no-img {
+    width: 100%; height: 100%; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 6px; padding: 8px;
+  }
+  .card-no-img .emoji { font-size: 40px; opacity: 0.4; }
+  .card-no-img span { font-size: 11px; font-weight: 600; text-align: center; opacity: 0.7; }
+  .rarity-badge {
+    position: absolute; top: 6px; left: 6px;
+    background: rgba(0,0,0,0.55); backdrop-filter: blur(4px);
+    border-radius: 6px; padding: 2px 7px;
+    font-size: 10px; font-weight: 800; color: white; letter-spacing: 1px;
+  }
+  .unowned-overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.55);
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 12px;
+  }
+  .unowned-overlay span { color: white; font-size: 13px; font-weight: 700; letter-spacing: 1px; }
+
+  .card-info { width: 140px; text-align: center; }
+  .card-name { font-size: 12px; font-weight: 700; color: #1a1a2e; line-height: 1.3; }
+  .card-member { font-size: 11px; color: #7c3aed; font-weight: 600; margin-top: 2px; }
+  .card-series { font-size: 10px; color: #888; margin-top: 1px; }
+
+  .count-ctrl {
+    display: flex; align-items: center; gap: 8px;
+    background: #f5f0ff; border-radius: 20px; padding: 4px 10px;
+  }
+  .count-btn {
+    width: 26px; height: 26px; border-radius: 50%; border: none;
+    color: white; font-weight: 700; font-size: 15px;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform 0.1s;
+  }
+  .count-btn:active { transform: scale(0.88); }
+  .count-num { min-width: 22px; text-align: center; font-weight: 800; font-size: 15px; }
+  .btn-delete { font-size: 10px; color: #ccc; background: none; border: none; padding: 2px 4px; transition: color 0.15s; }
+  .btn-delete:hover { color: #f87171; }
+
+  /* Empty */
+  .empty { text-align: center; padding: 70px 20px; }
+  .empty .emoji { font-size: 52px; margin-bottom: 14px; }
+  .empty .title { font-size: 16px; font-weight: 700; color: #7c3aed; margin-bottom: 6px; }
+  .empty .sub { font-size: 12px; color: #a78bfa; }
+  .btn-empty-add {
+    margin-top: 22px; padding: 13px 30px;
+    background: linear-gradient(135deg, #a855f7, #7c3aed);
+    border: none; border-radius: 12px; color: white;
+    font-size: 14px; font-weight: 800;
+    box-shadow: 0 4px 16px rgba(124,58,237,0.4);
+    transition: transform 0.1s;
+  }
+  .btn-empty-add:hover { transform: scale(1.03); }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(30,0,60,0.45);
+    backdrop-filter: blur(5px); display: flex; align-items: center;
+    justify-content: center; z-index: 1000; padding: 16px;
+  }
+  .modal-box {
+    background: white; border-radius: 22px; padding: 26px;
+    width: 100%; max-width: 370px;
+    box-shadow: 0 20px 60px rgba(124,58,237,0.3);
+    animation: modalIn 0.25s ease;
+    max-height: 92vh; overflow-y: auto;
+  }
+  .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .modal-header h2 { font-size: 17px; font-weight: 800; }
+  .btn-close { background: none; border: none; font-size: 22px; color: #aaa; line-height: 1; padding: 2px 6px; border-radius: 8px; }
+  .btn-close:hover { background: #f3f4f6; color: #555; }
+
+  .img-upload-area {
+    width: 108px; height: 150px; margin: 0 auto 18px;
+    border-radius: 14px; border: 2px dashed #c084f0;
+    background: #faf5ff; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; cursor: pointer;
+    overflow: hidden; transition: border-color 0.2s, background 0.2s;
+  }
+  .img-upload-area:hover { border-color: #7c3aed; background: #f3e8ff; }
+  .img-upload-area img { width: 100%; height: 100%; object-fit: cover; }
+  .img-upload-area .icon { font-size: 30px; margin-bottom: 6px; }
+  .img-upload-area .txt { font-size: 10px; color: #a78bfa; }
+
+  .form-group { margin-bottom: 13px; }
+  .form-label { font-size: 11px; font-weight: 700; color: #7c3aed; margin-bottom: 5px; display: block; letter-spacing: 0.5px; }
+  .form-input {
+    width: 100%; padding: 9px 13px; border-radius: 10px;
+    border: 1.5px solid #e0d4f7; font-size: 13px; outline: none;
+    background: #faf8ff; color: #1a1a2e; transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .form-input:focus { border-color: #a855f7; box-shadow: 0 0 0 3px rgba(168,85,247,0.15); }
+
+  .form-row { display: flex; gap: 10px; }
+  .form-row .form-group { flex: 1; }
+
+  .btn-submit {
+    width: 100%; padding: 13px 0; margin-top: 6px;
+    background: linear-gradient(135deg, #a855f7, #7c3aed);
+    border: none; border-radius: 12px; color: white;
+    font-size: 14px; font-weight: 800; letter-spacing: 0.5px;
+    box-shadow: 0 4px 16px rgba(124,58,237,0.4);
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  .btn-submit:hover { transform: scale(1.01); box-shadow: 0 6px 20px rgba(124,58,237,0.5); }
+  .btn-submit:active { transform: scale(0.98); }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: #1a1a2e; color: white; padding: 10px 20px; border-radius: 20px;
+    font-size: 13px; font-weight: 600; z-index: 9999;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.25); opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 400px) {
+    .card-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+    .card-visual { width: 120px; }
+    .card-info { width: 120px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <span class="header-sparkle" style="top:14px;right:32px;font-size:15px;">✦</span>
+  <span class="header-sparkle" style="top:32px;right:64px;font-size:9px;animation-delay:0.6s;">✦</span>
+  <span class="header-sparkle" style="bottom:12px;left:22px;font-size:11px;animation-delay:1.2s;">✦</span>
+  <h1>✦ トレカ図鑑</h1>
+  <p>Idol Trading Card Collection</p>
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="val" id="stat-total">0</div>
+      <div class="lbl">合計枚数</div>
+    </div>
+    <div class="stat-card">
+      <div class="val" id="stat-kinds">0 / 0</div>
+      <div class="lbl">種類（所持 / 登録）</div>
+    </div>
+    <button class="btn-add-header" onclick="openModal()">＋ 追加</button>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="filters">
+  <input class="search-input" type="text" id="search-input" placeholder="🔍 カード名・メンバー・シリーズ" oninput="renderCards()">
+  <div class="filter-row" id="filter-row">
+    <button class="filter-btn active" data-filter="all" onclick="setFilter('all',this)">すべて</button>
+    <button class="filter-btn" data-filter="UR" onclick="setFilter('UR',this)">UR</button>
+    <button class="filter-btn" data-filter="SSR" onclick="setFilter('SSR',this)">SSR</button>
+    <button class="filter-btn" data-filter="SR" onclick="setFilter('SR',this)">SR</button>
+    <button class="filter-btn" data-filter="R" onclick="setFilter('R',this)">R</button>
+    <button class="filter-btn" data-filter="N" onclick="setFilter('N',this)">N</button>
+    <select class="sort-select" id="sort-select" onchange="renderCards()">
+      <option value="newest">新しい順</option>
+      <option value="count">枚数順</option>
+      <option value="rarity">レアリティ順</option>
+    </select>
+  </div>
+</div>
+
+<!-- Grid -->
+<div class="grid-wrap">
+  <div class="card-grid" id="card-grid"></div>
+  <div class="empty" id="empty-state" style="display:none">
+    <div class="emoji">🃏</div>
+    <div class="title" id="empty-title">カードを追加しよう</div>
+    <div class="sub" id="empty-sub">右上の「＋ 追加」ボタンから登録できます</div>
+    <button class="btn-empty-add" id="empty-btn" onclick="openModal()" style="display:none">＋ 最初のカードを追加</button>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal" style="display:none" onclick="overlayClick(event)">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2>✦ カードを追加</h2>
+      <button class="btn-close" onclick="closeModal()">×</button>
+    </div>
+
+    <div class="img-upload-area" id="img-upload-area" onclick="document.getElementById('file-input').click()">
+      <div class="icon">📷</div>
+      <div class="txt">写真を追加</div>
+    </div>
+    <input type="file" id="file-input" accept="image/*" style="display:none" onchange="handleImageSelect(event)">
+
+    <div class="form-group">
+      <label class="form-label">カード名 *</label>
+      <input class="form-input" id="f-name" type="text" placeholder="例: Birthday Card 2024">
+    </div>
+    <div class="form-group">
+      <label class="form-label">メンバー名</label>
+      <input class="form-input" id="f-member" type="text" placeholder="例: ミナ">
+    </div>
+    <div class="form-group">
+      <label class="form-label">シリーズ / アルバム</label>
+      <input class="form-input" id="f-series" type="text" placeholder="例: FANCY YOU">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">レアリティ</label>
+        <select class="form-input" id="f-rarity">
+          <option value="UR">UR</option>
+          <option value="SSR">SSR</option>
+          <option value="SR" selected>SR</option>
+          <option value="R">R</option>
+          <option value="N">N</option>
+        </select>
+      </div>
+      <div class="form-group" style="width:90px;flex:none">
+        <label class="form-label">所持枚数</label>
+        <input class="form-input" id="f-count" type="number" min="0" value="1">
+      </div>
+    </div>
+
+    <button class="btn-submit" onclick="submitCard()">追加する ✦</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  const RARITIES_ORDER = ["UR","SSR","SR","R","N"];
+  const RARITY_STYLES = {
+    UR:  { bg:"linear-gradient(135deg,#f7c59f,#e8a87c,#d4956a)", border:"#e8a87c", text:"#7a4a1e", glow:"rgba(232,168,124,0.5)" },
+    SSR: { bg:"linear-gradient(135deg,#e8c8f8,#c084f0,#a855f7)", border:"#c084f0", text:"#6b21a8", glow:"rgba(192,132,240,0.5)" },
+    SR:  { bg:"linear-gradient(135deg,#fde68a,#f59e0b,#d97706)", border:"#f59e0b", text:"#78350f", glow:"rgba(245,158,11,0.5)"  },
+    R:   { bg:"linear-gradient(135deg,#bfdbfe,#60a5fa,#3b82f6)", border:"#60a5fa", text:"#1e3a8a", glow:"rgba(96,165,250,0.5)"  },
+    N:   { bg:"linear-gradient(135deg,#e5e7eb,#d1d5db,#9ca3af)", border:"#d1d5db", text:"#374151", glow:"rgba(209,213,219,0.4)" },
+  };
+
+  let cards = [];
+  let currentFilter = "all";
+  let currentImageData = null;
+
+  /* ── Storage ── */
+  function saveCards() {
+    try { localStorage.setItem("trecaCards_v1", JSON.stringify(cards)); } catch(e) {}
+  }
+  function loadCards() {
+    try {
+      const raw = localStorage.getItem("trecaCards_v1");
+      if (raw) cards = JSON.parse(raw);
+    } catch(e) { cards = []; }
+  }
+
+  /* ── Render ── */
+  function getFiltered() {
+    const q = document.getElementById("search-input").value.toLowerCase();
+    const sort = document.getElementById("sort-select").value;
+    let list = cards.filter(c => currentFilter === "all" || c.rarity === currentFilter);
+    if (q) list = list.filter(c =>
+      c.name.toLowerCase().includes(q) ||
+      (c.member||"").toLowerCase().includes(q) ||
+      (c.series||"").toLowerCase().includes(q)
+    );
+    list.sort((a,b) => {
+      if (sort === "newest") return b.id - a.id;
+      if (sort === "count")  return b.count - a.count;
+      if (sort === "rarity") return RARITIES_ORDER.indexOf(a.rarity) - RARITIES_ORDER.indexOf(b.rarity);
+      return 0;
+    });
+    return list;
+  }
+
+  function renderCards() {
+    const grid = document.getElementById("card-grid");
+    const empty = document.getElementById("empty-state");
+    const filtered = getFiltered();
+
+    // Stats
+    const total = cards.reduce((s,c)=>s+c.count,0);
+    const owned = cards.filter(c=>c.count>0).length;
+    document.getElementById("stat-total").textContent = total;
+    document.getElementById("stat-kinds").textContent = `${owned} / ${cards.length}`;
+
+    if (filtered.length === 0) {
+      grid.style.display = "none";
+      empty.style.display = "block";
+      if (cards.length === 0) {
+        document.getElementById("empty-title").textContent = "カードを追加しよう";
+        document.getElementById("empty-sub").textContent = "右上の「＋ 追加」ボタンから登録できます";
+        document.getElementById("empty-btn").style.display = "inline-block";
+      } else {
+        document.getElementById("empty-title").textContent = "カードが見つかりません";
+        document.getElementById("empty-sub").textContent = "条件を変えて検索してみてください";
+        document.getElementById("empty-btn").style.display = "none";
+      }
+      return;
+    }
+
+    grid.style.display = "grid";
+    empty.style.display = "none";
+    grid.innerHTML = "";
+
+    filtered.forEach(card => {
+      const rs = RARITY_STYLES[card.rarity] || RARITY_STYLES.N;
+      const div = document.createElement("div");
+      div.className = "card-item";
+
+      const imgInner = card.image
+        ? `<img src="${card.image}" alt="${escHtml(card.name)}">`
+        : `<div class="card-no-img"><div class="emoji">🃏</div><span style="color:${rs.text}">画像なし</span></div>`;
+
+      const unowned = card.count === 0
+        ? `<div class="unowned-overlay"><span>未所持</span></div>` : "";
+
+      const countColor = card.count === 0 ? "#aaa" : "#7c3aed";
+      const minusBg = card.count === 0 ? "#e5e7eb" : "#c084f0";
+
+      div.innerHTML = `
+        <div class="card-visual" style="border-color:${rs.border};background:${rs.bg};box-shadow:0 4px 20px ${rs.glow},0 1px 3px rgba(0,0,0,0.15)">
+          ${imgInner}
+          <div class="rarity-badge">${card.rarity}</div>
+          ${unowned}
+        </div>
+        <div class="card-info">
+          <div class="card-name">${escHtml(card.name)}</div>
+          ${card.member ? `<div class="card-member">${escHtml(card.member)}</div>` : ""}
+          ${card.series ? `<div class="card-series">${escHtml(card.series)}</div>` : ""}
+        </div>
+        <div class="count-ctrl">
+          <button class="count-btn" style="background:${minusBg}" onclick="changeCount(${card.id},-1)">−</button>
+          <span class="count-num" style="color:${countColor}">${card.count}</span>
+          <button class="count-btn" style="background:#c084f0" onclick="changeCount(${card.id},1)">＋</button>
+        </div>
+        <button class="btn-delete" onclick="deleteCard(${card.id})">削除</button>
+      `;
+      grid.appendChild(div);
+    });
+  }
+
+  function escHtml(s) {
+    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+
+  /* ── Card ops ── */
+  function changeCount(id, delta) {
+    const card = cards.find(c => c.id === id);
+    if (!card) return;
+    card.count = Math.max(0, card.count + delta);
+    saveCards();
+    renderCards();
+  }
+
+  function deleteCard(id) {
+    if (!confirm("このカードを削除しますか？")) return;
+    cards = cards.filter(c => c.id !== id);
+    saveCards();
+    renderCards();
+    showToast("カードを削除しました");
+  }
+
+  /* ── Filter ── */
+  function setFilter(val, btn) {
+    currentFilter = val;
+    document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    renderCards();
+  }
+
+  /* ── Modal ── */
+  function openModal() {
+    currentImageData = null;
+    document.getElementById("f-name").value = "";
+    document.getElementById("f-member").value = "";
+    document.getElementById("f-series").value = "";
+    document.getElementById("f-rarity").value = "SR";
+    document.getElementById("f-count").value = "1";
+    document.getElementById("file-input").value = "";
+    const area = document.getElementById("img-upload-area");
+    area.innerHTML = `<div class="icon">📷</div><div class="txt">写真を追加</div>`;
+    document.getElementById("modal").style.display = "flex";
+    document.getElementById("f-name").focus();
+  }
+  function closeModal() {
+    document.getElementById("modal").style.display = "none";
+  }
+  function overlayClick(e) {
+    if (e.target === document.getElementById("modal")) closeModal();
+  }
+
+  function handleImageSelect(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      currentImageData = ev.target.result;
+      const area = document.getElementById("img-upload-area");
+      area.innerHTML = `<img src="${currentImageData}" alt="preview" style="width:100%;height:100%;object-fit:cover;display:block">`;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function submitCard() {
+    const name = document.getElementById("f-name").value.trim();
+    if (!name) {
+      document.getElementById("f-name").focus();
+      document.getElementById("f-name").style.borderColor = "#f87171";
+      setTimeout(() => document.getElementById("f-name").style.borderColor = "", 1500);
+      return;
+    }
+    const card = {
+      id: Date.now(),
+      name,
+      member: document.getElementById("f-member").value.trim(),
+      series: document.getElementById("f-series").value.trim(),
+      rarity: document.getElementById("f-rarity").value,
+      count: Math.max(0, parseInt(document.getElementById("f-count").value) || 1),
+      image: currentImageData || null,
+    };
+    cards.unshift(card);
+    saveCards();
+    closeModal();
+    renderCards();
+    showToast("カードを追加しました ✦");
+  }
+
+  /* ── Toast ── */
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+
+  /* ── Keyboard ── */
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") closeModal();
+    if ((e.key === "Enter") && document.getElementById("modal").style.display !== "none" && e.target.tagName !== "BUTTON") submitCard();
+  });
+
+  /* ── Init ── */
+  loadCards();
+  renderCards();
+</script>
+</body>
+</html>
